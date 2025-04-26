@@ -3,6 +3,7 @@ import os
 import logging
 import yt_dlp
 import uuid
+import requests
 from werkzeug.utils import secure_filename
 
 app = Flask(__name__)
@@ -14,6 +15,15 @@ os.makedirs(DOWNLOAD_FOLDER, exist_ok=True)
 
 def allowed_file(filename):
     return '.' in filename and filename.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS
+
+
+@app.route("/test_network")
+def test_network():
+    try:
+        r = requests.get('https://www.youtube.com', timeout=5)
+        return {"status": "ok", "code": r.status_code}
+    except Exception as e:
+        return {"status": "fail", "error": str(e)}
 
 @app.route('/', methods=['GET'])
 def index():
