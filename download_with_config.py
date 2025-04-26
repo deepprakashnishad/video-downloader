@@ -1,4 +1,5 @@
 import os
+import logging
 import yt_dlp
 from urllib.parse import urlparse
 

@@ -1,5 +1,6 @@
-from flask import Flask, request, jsonify, send_from_directory
+from flask import Flask, request, after_this_request, jsonify, send_from_directory
 import os
+import logging
 import yt_dlp
 import uuid
 from werkzeug.utils import secure_filename
@@ -13,6 +14,10 @@ os.makedirs(DOWNLOAD_FOLDER, exist_ok=True)
 
 def allowed_file(filename):
     return '.' in filename and filename.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS
+
+@app.route('/', methods=['GET'])
+def index():
+    return "OK"
 
 @app.route('/api/info', methods=['GET'])
 def get_video_info():
@@ -123,6 +128,16 @@ def download_file(filename):
         return jsonify({'error': 'File type not allowed'}), 400
         
     try:
+        filepath = os.path.join('downloads', filename)
+
+        @after_this_request
+        def remove_file(response):
+            try:
+                os.remove(filepath)
+            except Exception as e:
+                app.logger.error(f'Error deleting file: {e}')
+            return response
+
         return send_from_directory(DOWNLOAD_FOLDER, filename, as_attachment=True)
     except FileNotFoundError:
         return jsonify({'error': 'File not found'}), 404
