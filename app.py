@@ -32,6 +32,9 @@ def get_video_info():
             'no_warnings': True,
             'simulate': True,
             'skip_download': True,
+            'nocheckcertificate': True,  # Ignore cert errors
+            'source_address': '0.0.0.0',  # Force IPv4 (sometimes fixes Render issues)
+            'extract_flat': 'in_playlist',  # Faster info extraction
         }
         
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
@@ -58,7 +61,6 @@ def get_video_info():
                 'formats': formats,
                 'url': url
             }
-            print(response)
             return jsonify(response)
     except yt_dlp.utils.DownloadError as e:
         logging.error("DownloadError: %s", str(e))
