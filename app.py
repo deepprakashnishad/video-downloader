@@ -32,6 +32,9 @@ def get_video_info():
             'no_warnings': True,
             'simulate': True,
             'skip_download': True,
+            'geo_bypass': True,
+            'user_agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/117.0.0.0 Safari/537.36',
+
             'nocheckcertificate': True,  # Ignore cert errors
             'source_address': '0.0.0.0',  # Force IPv4 (sometimes fixes Render issues)
             'extract_flat': 'in_playlist',  # Faster info extraction
