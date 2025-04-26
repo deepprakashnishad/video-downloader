@@ -17,7 +17,7 @@ def allowed_file(filename):
 
 @app.route('/', methods=['GET'])
 def index():
-    return "OK"
+    return "Hare Krishna"
 
 @app.route('/api/info', methods=['GET'])
 def get_video_info():
