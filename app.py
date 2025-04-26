@@ -10,7 +10,7 @@ app = Flask(__name__)
 
 # Configuration
 DOWNLOAD_FOLDER = 'downloads'
-ALLOWED_EXTENSIONS = {'mp4', 'webm', 'mkv', 'flv', 'mov'}
+ALLOWED_EXTENSIONS = {'mp4', 'webm', 'mkv', 'flv', 'mov', 'mp3'}
 os.makedirs(DOWNLOAD_FOLDER, exist_ok=True)
 
 def allowed_file(filename):
@@ -44,7 +44,7 @@ def get_video_info():
             'skip_download': True,
             'geo_bypass': True,
             'user_agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/117.0.0.0 Safari/537.36',
-
+            'cookiefile': 'cookies.txt',
             'nocheckcertificate': True,  # Ignore cert errors
             'source_address': '0.0.0.0',  # Force IPv4 (sometimes fixes Render issues)
             'extract_flat': 'in_playlist',  # Faster info extraction
@@ -111,6 +111,11 @@ def download_video():
             'format': format_id,
             'quiet': True,
             'no_warnings': True,
+            'geo_bypass': True,
+            'user_agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/117.0.0.0 Safari/537.36',
+            'cookiefile': 'cookies.txt',
+            'nocheckcertificate': True,  # Ignore cert errors
+            'source_address': '0.0.0.0',  # Force IPv4 (sometimes fixes Render issues)
         }
         
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
