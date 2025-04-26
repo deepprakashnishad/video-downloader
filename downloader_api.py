@@ -1,0 +1,131 @@
+from flask import Flask, request, jsonify, send_from_directory
+import os
+import yt_dlp
+import uuid
+from werkzeug.utils import secure_filename
+
+app = Flask(__name__)
+
+# Configuration
+DOWNLOAD_FOLDER = 'downloads'
+ALLOWED_EXTENSIONS = {'mp4', 'webm', 'mkv', 'flv', 'mov'}
+os.makedirs(DOWNLOAD_FOLDER, exist_ok=True)
+
+def allowed_file(filename):
+    return '.' in filename and filename.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS
+
+@app.route('/api/info', methods=['GET'])
+def get_video_info():
+    """Get information about available formats for a video"""
+    url = request.args.get('url')
+    if not url:
+        return jsonify({'error': 'URL parameter is required'}), 400
+
+    try:
+        ydl_opts = {
+            'quiet': True,
+            'no_warnings': True,
+            'simulate': True,
+            'skip_download': True,
+        }
+        
+        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+            info = ydl.extract_info(url, download=False)
+            
+            # Process formats for response
+            formats = []
+            if 'formats' in info:
+                for fmt in info['formats']:
+                    if fmt.get('vcodec') != 'none':  # Only video formats
+                        formats.append({
+                            'format_id': fmt.get('format_id'),
+                            'resolution': fmt.get('resolution', 'unknown'),
+                            'ext': fmt.get('ext', 'unknown'),
+                            'filesize': fmt.get('filesize', 0),
+                            'format_note': fmt.get('format_note', ''),
+                            'fps': fmt.get('fps', 0)
+                        })
+            
+            response = {
+                'title': info.get('title'),
+                'duration': info.get('duration'),
+                'thumbnail': info.get('thumbnail'),
+                'formats': formats,
+                'url': url
+            }
+            print(response)
+            return jsonify(response)
+    except yt_dlp.utils.DownloadError as e:
+        logging.error("DownloadError: %s", str(e))
+        return jsonify({'error': 'Failed to extract video info. This video may be unavailable or restricted.', 'details': str(e)}), 400
+
+    except yt_dlp.utils.ExtractorError as e:
+        logging.error("ExtractorError: %s", str(e))
+        return jsonify({'error': 'An extractor error occurred.', 'details': str(e)}), 400
+
+    except yt_dlp.utils.YoutubeDLError as e:
+        logging.error("YoutubeDLError: %s", str(e))
+        return jsonify({'error': 'A general yt-dlp error occurred.', 'details': str(e)}), 500
+
+    except Exception as e:
+        logging.exception("Unexpected error")
+        return jsonify({'error': 'An unexpected error occurred.', 'details': str(e)}), 500
+
+@app.route('/api/download', methods=['POST'])
+def download_video():
+    """Download a video in the specified format"""
+    data = request.json
+    url = data.get('url')
+    format_id = data.get('format_id')
+    
+    if not url or not format_id:
+        return jsonify({'error': 'URL and format_id are required'}), 400
+
+    try:
+        # Generate a unique filename
+        filename = f"{str(uuid.uuid4())}.mp4"
+        filepath = os.path.join(DOWNLOAD_FOLDER, filename)
+        
+        ydl_opts = {
+            'outtmpl': filepath,
+            'format': format_id,
+            'quiet': True,
+            'no_warnings': True,
+        }
+        
+        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+            info = ydl.extract_info(url, download=True)
+            actual_filename = ydl.prepare_filename(info)
+            
+            # Rename to include original title if possible
+            if info.get('title'):
+                safe_title = secure_filename(info['title'])[:100]
+                new_filename = f"{safe_title}-{filename}"
+                new_filepath = os.path.join(DOWNLOAD_FOLDER, new_filename)
+                os.rename(filepath, new_filepath)
+                filename = new_filename
+            
+            return jsonify({
+                'status': 'success',
+                'filename': filename,
+                'title': info.get('title'),
+                'duration': info.get('duration'),
+                'download_url': f"/api/files/{filename}"
+            })
+            
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+@app.route('/api/files/<filename>', methods=['GET'])
+def download_file(filename):
+    """Serve the downloaded file"""
+    if not allowed_file(filename):
+        return jsonify({'error': 'File type not allowed'}), 400
+        
+    try:
+        return send_from_directory(DOWNLOAD_FOLDER, filename, as_attachment=True)
+    except FileNotFoundError:
+        return jsonify({'error': 'File not found'}), 404
+
+if __name__ == '__main__':
+    app.run(host='0.0.0.0', port=5000, debug=True)
