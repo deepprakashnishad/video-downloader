@@ -49,24 +49,44 @@ def get_video_info():
             'source_address': '0.0.0.0',  # Force IPv4 (sometimes fixes Render issues)
             'extract_flat': 'in_playlist',  # Faster info extraction
         }
-        
+
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
             info = ydl.extract_info(url, download=False)
-            
-            # Process formats for response
+
+            excluded_exts = {'3gp', 'flv'}
             formats = []
-            if 'formats' in info:
-                for fmt in info['formats']:
-                    if fmt.get('vcodec') != 'none':  # Only video formats
-                        formats.append({
-                            'format_id': fmt.get('format_id'),
-                            'resolution': fmt.get('resolution', 'unknown'),
-                            'ext': fmt.get('ext', 'unknown'),
-                            'filesize': fmt.get('filesize', 0),
-                            'format_note': fmt.get('format_note', ''),
-                            'fps': fmt.get('fps', 0)
-                        })
-            
+
+            for fmt in info.get('formats', []):
+                has_video = fmt.get('vcodec') != 'none'
+                has_audio = fmt.get('acodec') != 'none'
+                # Skip formats without both audio and video
+                # if fmt.get('vcodec') == 'none' or fmt.get('acodec') == 'none':
+                #     continue
+
+                # Skip formats with unwanted extensions
+                if fmt.get('ext') in excluded_exts:
+                    continue
+
+                # Skip formats labeled as 'dash' or 'DASH'
+                if 'dash' in fmt.get('format_note', '').lower():
+                    continue
+
+                # Optional: Skip tiny resolutions
+                height = fmt.get('height') or 0
+                if height < 240:
+                    continue
+
+                formats.append({
+                    'format_id': fmt.get('format_id'),
+                    'resolution': fmt.get('resolution', 'unknown'),
+                    'ext': fmt.get('ext', 'unknown'),
+                    'filesize': fmt.get('filesize', 0),
+                    'format_note': fmt.get('format_note', ''),
+                    'fps': fmt.get('fps', 0),
+                    'has_video': has_video,
+                    'has_audio': has_audio
+                })
+
             response = {
                 'title': info.get('title'),
                 'duration': info.get('duration'),
@@ -75,6 +95,7 @@ def get_video_info():
                 'url': url
             }
             return jsonify(response)
+
     except yt_dlp.utils.DownloadError as e:
         logging.error("DownloadError: %s", str(e))
         return jsonify({'error': 'Failed to extract video info. This video may be unavailable or restricted.', 'details': str(e)}), 400
@@ -90,6 +111,7 @@ def get_video_info():
     except Exception as e:
         logging.exception("Unexpected error")
         return jsonify({'error': 'An unexpected error occurred.', 'details': str(e)}), 500
+
 
 @app.route('/api/download', methods=['POST'])
 def download_video():
